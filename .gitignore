@@ -1,0 +1,39 @@
+# Python cache/build artifacts
+__pycache__/
+*.py[cod]
+
+# Generated test and integration workspaces
+test_workspace/
+test_workspace_*/
+kernel_test/
+
+# Large local archives and downloaded source packages
+*.tar
+*.tar.gz
+*.tar.xz
+*.tgz
+*.zip
+
+# Generated diff reports and detail directories
+report.html
+report.md
+report_chunks/
+report_files/
+*_chunks/
+*_files/
+
+# Build outputs and generated diagnostics
+*.o
+*.lo
+*.i
+*.err
+compile_commands.json
+
+# Local secrets or machine-specific notes
+pswd.txt
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
