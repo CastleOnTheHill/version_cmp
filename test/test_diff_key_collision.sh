@@ -66,6 +66,10 @@ for item in info:
 if "return 2" in html or "return 4" in html:
     print("[ERROR] main report should not embed full diff content", file=sys.stderr)
     sys.exit(1)
+
+if 'id="search"' not in html or 'id="exclude"' not in html or "new RegExp" not in html:
+    print("[ERROR] main report is missing regex search/exclude controls", file=sys.stderr)
+    sys.exit(1)
 PY
 
 echo "[OK] diff report keeps collision-prone files distinct"

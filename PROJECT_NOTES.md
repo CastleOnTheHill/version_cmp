@@ -151,7 +151,7 @@ report_chunks/f1.html
 
 Keep the HTML file and its `_chunks` directory together. The main HTML contains only the summary, filters, path search, and changed-file index. Per-file diff details are loaded one at a time in an iframe from the `_chunks` directory, so large reports do not force the browser to parse every diff at once.
 
-The changed-file list renders in batches and supports status filtering plus path search. Single-file details are truncated after 2000 diff/output lines by default to keep individual pages responsive.
+The changed-file list renders in batches and supports status filtering, path regex search, and path regex exclusion. Search and exclusion are applied together. Single-file details are truncated after 2000 diff/output lines by default to keep individual pages responsive.
 
 Internal HTML keys are stable unique IDs like `f0`, `f1`, etc. This avoids collisions between paths such as:
 

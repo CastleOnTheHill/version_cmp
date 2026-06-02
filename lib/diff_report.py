@@ -245,7 +245,8 @@ h1 {{ font-size: 18px; margin: 0 0 10px; }}
 .filters {{ display: flex; gap: 6px; margin-bottom: 8px; }}
 button {{ border: 1px solid var(--border); background: #fff; color: var(--text); border-radius: 6px; padding: 5px 8px; cursor: pointer; font-size: 12px; }}
 button.active {{ background: var(--blue); border-color: var(--blue); color: #fff; }}
-#search {{ box-sizing: border-box; width: 100%; border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; margin-bottom: 8px; }}
+.path-filter {{ box-sizing: border-box; width: 100%; border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; margin-bottom: 8px; font-family: "SFMono-Regular", Consolas, monospace; }}
+.path-filter.invalid {{ border-color: #cf222e; background: #ffebe9; }}
 #result-info {{ color: var(--muted); font-size: 12px; margin-bottom: 6px; }}
 #file-list {{ flex: 1; overflow-y: auto; border-top: 1px solid var(--border); }}
 .file-row {{ display: grid; grid-template-columns: 72px 1fr; gap: 8px; align-items: start; padding: 7px 4px; border-bottom: 1px solid #eef1f4; font-family: "SFMono-Regular", Consolas, monospace; font-size: 12px; cursor: pointer; }}
@@ -277,7 +278,8 @@ button.active {{ background: var(--blue); border-color: var(--blue); color: #fff
     <button data-status="added">Added</button>
     <button data-status="removed">Removed</button>
   </div>
-  <input id="search" type="search" placeholder="Search changed paths">
+  <input id="search" class="path-filter" type="search" placeholder="Search path regex">
+  <input id="exclude" class="path-filter" type="search" placeholder="Exclude path regex">
   <div id="result-info"></div>
   <div id="file-list"></div>
   <button id="load-more" type="button">Load more</button>
@@ -293,16 +295,44 @@ const maxRender = {MAX_LIST_RENDER};
 let activeStatus = "all";
 let rendered = 0;
 let activeKey = "";
+let filterError = "";
 
 const fileList = document.getElementById("file-list");
 const resultInfo = document.getElementById("result-info");
 const loadMore = document.getElementById("load-more");
 const search = document.getElementById("search");
+const exclude = document.getElementById("exclude");
 const frame = document.getElementById("detail-frame");
 
+function compilePathRegex(input) {{
+  const pattern = input.value.trim();
+  input.classList.remove("invalid");
+  if (!pattern) return null;
+  try {{
+    return new RegExp(pattern, "i");
+  }} catch (err) {{
+    input.classList.add("invalid");
+    return {{ error: err.message, pattern }};
+  }}
+}}
+
 function filteredFiles() {{
-  const q = search.value.trim().toLowerCase();
-  return files.filter(f => (activeStatus === "all" || f.status === activeStatus) && (!q || f.path.toLowerCase().includes(q)));
+  filterError = "";
+  const includeRegex = compilePathRegex(search);
+  const excludeRegex = compilePathRegex(exclude);
+  const errors = [];
+  if (includeRegex && includeRegex.error) errors.push(`search: ${{includeRegex.error}}`);
+  if (excludeRegex && excludeRegex.error) errors.push(`exclude: ${{excludeRegex.error}}`);
+  if (errors.length) {{
+    filterError = `Invalid regex (${{errors.join("; ")}})`;
+    return [];
+  }}
+  return files.filter(f => {{
+    if (activeStatus !== "all" && f.status !== activeStatus) return false;
+    if (includeRegex && !includeRegex.test(f.path)) return false;
+    if (excludeRegex && excludeRegex.test(f.path)) return false;
+    return true;
+  }});
 }}
 
 function renderList(reset) {{
@@ -325,7 +355,7 @@ function renderList(reset) {{
   }}
   fileList.appendChild(frag);
   rendered = end;
-  resultInfo.textContent = `Showing ${{rendered}} of ${{matches.length}} changed files`;
+  resultInfo.textContent = filterError || `Showing ${{rendered}} of ${{matches.length}} changed files`;
   loadMore.style.display = rendered < matches.length ? "" : "none";
 }}
 
@@ -348,6 +378,7 @@ document.querySelectorAll(".filters button").forEach(btn => {{
   }});
 }});
 search.addEventListener("input", () => renderList(true));
+exclude.addEventListener("input", () => renderList(true));
 loadMore.addEventListener("click", () => renderList(false));
 renderList(true);
 </script>
