@@ -22,7 +22,7 @@ Some existing Chinese help text in shell files is mojibake, but the command disp
 | --- | --- | --- |
 | `gen-db <build_cmd> <output_dir>` | `lib/gen_compile_db.sh` | Runs `bear --output <output_dir>/compile_commands.json -- <build_cmd>`. Requires `bear`. |
 | `extract-src <compile_db> <output_list> [src_root]` | `lib/extract_sources.sh` | Reads compile DB entries, records source files, runs compiler with `-E -H` to collect headers, writes one absolute path per line. |
-| `copy-proj <src_root> <file_list> <dst_dir>` | `lib/copy_project.sh` | Copies files from `file_list` into a trimmed source tree. |
+| `copy-proj [options] <src_root> <file_list> <dst_dir>` | `lib/copy_project.sh` | Copies files into a trimmed source tree and captures compact Git blame metadata by default. |
 | `preprocess <src_root> <compile_db> <dst_dir>` | `lib/preprocess_project.sh` | Runs compiler preprocessing and writes `.i` files under `dst_dir`. |
 | `diff <proj_a> <proj_b> <report_html>` | `lib/diff_report.py` | Generates an HTML report plus a sibling `<report>_chunks/` directory. |
 | `diff-md <proj_a> <proj_b> <report_md>` | `lib/diff_report_md.py` | Generates a single Markdown diff report. |
@@ -110,6 +110,32 @@ rm -rf ./trimmed_a
 ./version_cmp.sh copy-proj /project ./src_files.txt ./trimmed_a
 ```
 
+### Lightweight Git blame metadata
+
+`copy-proj` captures blame for tracked files inside `src_root` by default. It writes one sidecar database:
+
+```text
+trimmed/.version_cmp/blame.sqlite3
+```
+
+The database contains deduplicated commits and continuous line ranges from `git blame --incremental`; it never contains `.git` objects or another copy of the source. Blame uses the copied file as `--contents`, so committed lines point to their commit while local edits appear as `Not committed`. Files outside `src_root`, untracked files, and files without Git metadata are skipped without failing the copy.
+
+Disable capture when it is not needed:
+
+```bash
+./version_cmp.sh copy-proj --no-blame /project ./src_files.txt ./trimmed
+```
+
+GitHub, GitLab.com, and Gitee commit links are inferred from `origin`. For a self-hosted service, provide a template containing `{commit}` and optionally `{remote}`:
+
+```bash
+./version_cmp.sh copy-proj \
+  --commit-url-template '{remote}/-/commit/{commit}' \
+  /project ./src_files.txt ./trimmed
+```
+
+HTML diff reports automatically read the sidecars from both projects. Hover or focus a code line with a blue blame marker to see its full commit, summary, author, time, and original location. Reports remain usable when either side has no blame database. Markdown reports ignore the internal metadata but do not render blame details.
+
 ## Cross Compilation
 
 Both `extract-src` header collection and `preprocess` share the same compiler selection behavior:
@@ -192,6 +218,7 @@ It runs:
 - `test_preprocess_no_false_skip.sh`
 - `test_cross_preprocess.sh`
 - `test_diff_key_collision.sh`
+- `test_git_blame.sh`
 - a small `diff-md` smoke
 - a small `gen-db` smoke if `bear` is installed, otherwise it prints skip
 

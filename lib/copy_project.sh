@@ -7,10 +7,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
 usage() {
-    echo "Usage: copy_project.sh <src_root> <file_list> <dst_dir>"
+    echo "Usage: copy_project.sh [--no-blame] [--commit-url-template TEMPLATE] <src_root> <file_list> <dst_dir>"
     echo "  src_root:   source project root"
     echo "  file_list:  file list, one path per line"
     echo "  dst_dir:    output trimmed project dir"
+    echo "  --no-blame: do not capture Git blame metadata"
+    echo "  --commit-url-template: commit URL using {remote} and {commit} placeholders"
 }
 
 is_abs_path() {
@@ -39,14 +41,59 @@ rel_path_for_copy() {
 }
 
 main() {
-    if [[ $# -lt 3 ]]; then
+    local capture_blame=1
+    local commit_url_template=""
+    local -a positional=()
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --no-blame)
+                capture_blame=0
+                shift
+                ;;
+            --commit-url-template)
+                if [[ $# -lt 2 ]]; then
+                    log_error "--commit-url-template requires a value"
+                    usage
+                    exit 1
+                fi
+                commit_url_template="$2"
+                shift 2
+                ;;
+            --help|-h)
+                usage
+                exit 0
+                ;;
+            --*)
+                log_error "Unknown option: $1"
+                usage
+                exit 1
+                ;;
+            *)
+                positional+=("$1")
+                shift
+                ;;
+        esac
+    done
+
+    if [[ ${#positional[@]} -ne 3 ]]; then
         usage
         exit 1
     fi
 
-    local src_root="$1"
-    local file_list="$2"
-    local dst_dir="$3"
+    if [[ -n "$commit_url_template" ]]; then
+        local template_remainder="$commit_url_template"
+        template_remainder="${template_remainder//\{commit\}/}"
+        template_remainder="${template_remainder//\{remote\}/}"
+        if [[ "$commit_url_template" != *'{commit}'* || "$template_remainder" == *'{'* || "$template_remainder" == *'}'* ]]; then
+            log_error "Commit URL template must contain {commit} and may only use {remote} and {commit}"
+            exit 1
+        fi
+    fi
+
+    local src_root="${positional[0]}"
+    local file_list="${positional[1]}"
+    local dst_dir="${positional[2]}"
 
     src_root=$(abs_path "$src_root")
     file_list=$(abs_path "$file_list")
@@ -56,6 +103,13 @@ main() {
 
     mkd "$dst_dir"
     dst_dir=$(abs_path "$dst_dir")
+
+    # This directory is reserved for generated metadata. Always clear it so a
+    # reused destination can never retain blame data for older file contents.
+    rm -rf "$dst_dir/.version_cmp"
+
+    copy_mapping=$(mktemp)
+    trap 'rm -f -- "$copy_mapping"' EXIT
 
     log_info "Start copying trimmed project..."
     log_info "Source root: $src_root"
@@ -89,6 +143,7 @@ main() {
 
         if cp "$filepath" "$dst_file"; then
             copied=$((copied + 1))
+            printf '%s\0%s\0' "$filepath" "$rel_path" >> "$copy_mapping"
         else
             log_warn "Copy failed: $filepath"
             failed=$((failed + 1))
@@ -96,6 +151,25 @@ main() {
     done < "$file_list"
 
     log_ok "Copy completed: total $total, copied $copied, failed $failed"
+
+    if [[ $capture_blame -eq 1 ]]; then
+        local -a blame_args=(
+            --src-root "$src_root"
+            --dst-root "$dst_dir"
+            --mapping "$copy_mapping"
+            --output "$dst_dir/.version_cmp/blame.sqlite3"
+        )
+        if [[ -n "$commit_url_template" ]]; then
+            blame_args+=(--commit-url-template "$commit_url_template")
+        fi
+        log_info "Capturing compact Git blame metadata..."
+        if ! python3 "$SCRIPT_DIR/git_blame_store.py" "${blame_args[@]}"; then
+            log_warn "Git blame metadata generation failed; copied project is still usable"
+            rm -rf "$dst_dir/.version_cmp"
+        fi
+    else
+        log_info "Git blame metadata disabled"
+    fi
 }
 
 main "$@"

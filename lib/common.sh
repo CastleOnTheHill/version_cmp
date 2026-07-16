@@ -95,8 +95,8 @@ usage() {
   extract-src <compile_db> <output_list>
               从编译数据库提取参与编译的源文件列表
 
-  copy-proj   <src_root> <file_list> <dst_dir>
-              根据文件列表拷贝源文件，搭建精简工程
+  copy-proj   [--no-blame] [--commit-url-template TEMPLATE] <src_root> <file_list> <dst_dir>
+              根据文件列表拷贝源文件，搭建精简工程并保存轻量 Git blame 信息
 
   preprocess  <src_root> <compile_db> <dst_dir>
               使用 gcc 预处理源文件，生成 .i 工程

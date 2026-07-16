@@ -11,11 +11,15 @@ import sys
 
 MAX_DIFF_LINES = 2000
 MAX_CONTENT_CHARS = 5000
+METADATA_DIR = ".version_cmp"
 
 
 def get_all_files(directory):
     files = set()
-    for root, _, filenames in os.walk(directory):
+    base = os.path.abspath(directory)
+    for root, dirnames, filenames in os.walk(directory):
+        if os.path.abspath(root) == base:
+            dirnames[:] = [name for name in dirnames if name != METADATA_DIR]
         for fname in filenames:
             full = os.path.join(root, fname)
             rel = os.path.relpath(full, directory)

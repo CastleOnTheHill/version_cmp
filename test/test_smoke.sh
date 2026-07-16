@@ -14,6 +14,7 @@ bash "$SCRIPT_DIR/test_copy_project_no_collision.sh"
 bash "$SCRIPT_DIR/test_preprocess_no_false_skip.sh"
 bash "$SCRIPT_DIR/test_cross_preprocess.sh"
 bash "$SCRIPT_DIR/test_diff_key_collision.sh"
+bash "$SCRIPT_DIR/test_git_blame.sh"
 
 rm -rf "$WORKDIR"
 mkdir -p "$WORKDIR/a" "$WORKDIR/b"
